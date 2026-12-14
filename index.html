@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BPL Soluções Digitais</title>
+
+    <!-- Manifesto PWA -->
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#0F172A">
+
+    <!-- Ícones para iOS e Android -->
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+    <link rel="apple-touch-icon" href="./icon-1024.png">
+
+    <!-- Registro do Service Worker -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(reg => console.log('Service Worker registrado!', reg))
+                    .catch(err => console.log('Erro ao registrar Service Worker:', err));
+            });
+        }
+    </script>
+
+    <!-- PapaParse para leitura dos CSVs do Google Sheets -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Ícones FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        html, body {
+            overflow-x: hidden;
+            max-width: 100%;
+            touch-action: pan-y;
+            -webkit-text-size-adjust: 100%;
+        }
+
+        /* Estilo do Banner Dinâmico no Topo */
+        .ad-banner-slot {
+            width: 100%;
+            max-width: 576px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .ad-banner-slot a {
+            display: block;
+            width: 100%;
+            text-decoration: none;
+        }
+        .ad-banner-slot img {
+            width: 100%;
+            height: 50px;
+            object-fit: cover;
+            display: block;
+            transition: opacity 0.3s ease-in-out;
+        }
+
+        /* Barra de categorias sem barra de rolagem visível */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* --- RODAPÉ COMPACTO FIXO --- */
+        .compact-footer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background-color: #ffffff;
+            border-top: 1px solid #cbd5e1;
+            padding: 8px 14px;
+            padding-bottom: calc(8px + env(safe-area-inset-bottom, 6px));
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.06);
+            z-index: 40;
+        }
+
+        .footer-brand {
+            font-size: 0.72rem;
+            color: #64748b;
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .btn-open-donate {
+            background-color: #fef2f2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+            transition: all 0.15s;
+        }
+
+        .btn-open-donate:hover {
+            background-color: #fee2e2;
+        }
+
+        /* --- MODAL DE APOIO / DOAÇÃO --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(3px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10000;
+            padding: 14px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-content {
+            background: #ffffff;
+            width: 100%;
+            max-width: 440px;
+            border-radius: 16px;
+            box-shadow: 0 20px 35px -10px rgba(15, 23, 42, 0.3);
+            display: flex;
+            flex-direction: column;
+            max-height: 90vh;
+            overflow: hidden;
+            animation: modalScale 0.25s ease;
+        }
+
+        @keyframes modalScale {
+            from { transform: scale(0.94) translateY(8px); }
+            to { transform: scale(1) translateY(0); }
+        }
+
+        .modal-header {
+            padding: 14px 18px;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+        }
+
+        .modal-title {
+            font-size: 0.98rem;
+            font-weight: 800;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .modal-close {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            width: 30px;
+            height: 30px;
+            font-size: 1rem;
+            color: #64748b;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.15s;
+        }
+
+        .modal-close:hover {
+            color: #0f172a;
+            background: #f1f5f9;
+        }
+
+        .modal-body {
+            padding: 16px 18px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .donation-subtitle {
+            font-size: 0.8rem;
+            color: #64748b;
+            text-align: center;
+            margin-bottom: 4px;
+        }
+
+        .donation-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .donation-input {
+            width: 100%;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 9px 12px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #1e293b;
+            text-align: center;
+            outline: none;
+        }
+
+        .donation-input:focus {
+            border-color: #059669;
+            box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.2);
+        }
+
+        .btn-pix {
+            background-color: #059669;
+            color: white;
+            font-weight: 600;
+            padding: 9px 14px;
+            border-radius: 8px;
+            border: none;
+            font-size: 0.82rem;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+
+        .btn-pix:hover { background-color: #047857; }
+
+        .pix-success-msg {
+            font-size: 0.72rem;
+            color: #059669;
+            font-weight: 600;
+            text-align: center;
+            display: none;
+        }
+
+        .infinitepay-divider {
+            border-top: 1px solid #e2e8f0;
+            padding-top: 12px;
+            margin-top: 4px;
+        }
+
+        .infinitepay-text {
+            font-size: 0.75rem;
+            color: #64748b;
+            text-align: center;
+            margin-bottom: 8px;
+        }
+
+        .infinitepay-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            width: 100%;
+        }
+
+        .btn-infinitepay {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 8px 4px;
+            background-color: #00D632;
+            color: #000000;
+            font-weight: 600;
+            border-radius: 8px;
+            text-decoration: none;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+            transition: transform 0.1s, background-color 0.15s;
+        }
+
+        .btn-infinitepay:hover { background-color: #00B82B; }
+        .btn-infinitepay:active { transform: scale(0.95); }
+
+        .btn-infinitepay .label-doar {
+            font-size: 0.6rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            opacity: 0.85;
+            line-height: 1;
+        }
+
+        .btn-infinitepay .label-valor {
+            font-size: 0.82rem;
+            font-weight: 800;
+            margin-top: 2px;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col select-none">
+
+    <!-- BANNER DE ANÚNCIOS DINÂMICO FIXO NO TOPO -->
+    <div id="topoBannerWrapper" class="sticky top-0 left-0 w-full z-50 bg-slate-200 border-b border-slate-300 py-1 text-center shadow-md hidden">
+        <div id="topo-banner-container" class="ad-banner-slot">
+            <a href="#" id="topoAdLink" target="_blank" rel="noopener">
+                <img id="topoAdImg" src="" alt="Publicidade">
+            </a>
+        </div>
+    </div>
+
+    <!-- CONTAINER PRINCIPAL -->
+    <main class="max-w-xl w-full mx-auto px-4 pt-5 pb-24 flex-grow">
+
+        <!-- CABEÇALHO DA MARCA -->
+        <header class="bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 text-white rounded-2xl p-5 mb-4 shadow-md relative overflow-hidden">
+            <div class="relative z-10 flex items-center justify-between gap-3">
+                <div>
+                    <div class="inline-flex items-center gap-1.5 bg-white/10 border border-white/15 px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-indigo-200 mb-2">
+                        <i class="fa-solid fa-layer-group"></i> Portal Oficial de Aplicativos
+                    </div>
+                    <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+                        BPL Soluções Digitais
+                    </h1>
+                    <p class="text-xs sm:text-sm text-slate-300 mt-1">
+                        Ferramentas práticas, sistemas web e automações em um só lugar.
+                    </p>
+                </div>
+                <div class="w-12 h-12 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-grid-2 text-indigo-300 text-xl"></i>
+                </div>
+            </div>
+        </header>
+
+        <!-- BARRA DE BUSCA E FILTRO POR CATEGORIA -->
+        <section class="mb-4 space-y-2.5">
+            <div class="relative">
+                <i class="fa-solid fa-magnifying-glass text-slate-400 text-sm absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <input
+                    type="text"
+                    id="inputBuscaApp"
+                    oninput="filtrarApps()"
+                    placeholder="Buscar aplicativo ou ferramenta..."
+                    class="w-full bg-white border border-slate-200 rounded-xl pl-10 pr-9 py-2.5 text-sm text-slate-800 placeholder-slate-400 shadow-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                >
+                <button
+                    type="button"
+                    id="btnLimparBusca"
+                    onclick="limparBusca()"
+                    class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs cursor-pointer"
+                    aria-label="Limpar busca"
+                >
+                    <i class="fa-solid fa-circle-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Filtros dinâmicos de Categoria -->
+            <div id="containerCategorias" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                <!-- Preenchido via JS -->
+            </div>
+        </section>
+
+        <!-- CONTADOR / STATUS -->
+        <div class="flex items-center justify-between mb-2.5 px-0.5">
+            <span id="contadorApps" class="text-xs font-semibold text-slate-500">Carregando aplicativos...</span>
+            <button
+                type="button"
+                onclick="carregarApps(true)"
+                class="text-xs font-medium text-indigo-600 hover:text-indigo-700 inline-flex items-center gap-1 cursor-pointer"
+                title="Atualizar lista"
+            >
+                <i id="iconRefresh" class="fa-solid fa-rotate"></i> Atualizar
+            </button>
+        </div>
+
+        <!-- LISTA DE APPS (CARDS) -->
+        <section id="listaAppsContainer" class="space-y-3">
+            <!-- Skeleton inicial -->
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs animate-pulse flex items-center gap-3.5">
+                <div class="w-12 h-12 rounded-xl bg-slate-200 shrink-0"></div>
+                <div class="flex-grow space-y-2">
+                    <div class="h-4 bg-slate-200 rounded w-1/2"></div>
+                    <div class="h-3 bg-slate-100 rounded w-4/5"></div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- RODAPÉ COMPACTO FIXO -->
+    <footer class="compact-footer">
+        <span class="footer-brand">BPL Soluções Digitais © 2026</span>
+        <button type="button" class="btn-open-donate" onclick="abrirModalDoacao()">
+            <i class="fa-solid fa-heart"></i> Apoiar projetos
+        </button>
+    </footer>
+
+    <!-- MODAL DE APOIO / DOAÇÃO -->
+    <div id="donateModal" class="modal-overlay" onclick="fecharModalDoacao(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <div class="modal-title">
+                    <i class="fa-solid fa-heart" style="color: #ef4444;"></i> Apoie a BPL Soluções Digitais
+                </div>
+                <button class="modal-close" onclick="fecharModalDoacaoDirect()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body">
+                <p class="donation-subtitle">Sua contribuição ajuda a manter nossas ferramentas gratuitas no ar e financiar novos apps.</p>
+                
+                <!-- Opção 1: Pix Personalizado -->
+                <div class="donation-controls">
+                    <input type="text" id="inputValorDoacao" value="Digite um valor..." inputmode="decimal" pattern="[0-9]*" oninput="mascaraMoedaDoacao(this)" class="donation-input">
+                    <button onclick="gerarECopiarPixDoacao()" class="btn-pix">
+                        <i class="fa-regular fa-copy"></i> Copiar Pix
+                    </button>
+                </div>
+                <p id="msgSucessoPix" class="pix-success-msg">
+                    <i class="fa-solid fa-check-circle"></i> Código Pix Copia e Cola copiado! Abra seu banco para pagar.
+                </p>
+
+                <!-- Opção 2: InfinitePay -->
+                <div class="infinitepay-divider">
+                    <p class="infinitepay-text">Ou escolha um valor rápido via Cartão / Pix (InfinitePay):</p>
+                    <div class="infinitepay-grid">
+                        <a href="https://link.infinitepay.io/matheusmaia_32/VC1BLUEtSQ-sTlL5IePTQ-10,00" target="_blank" rel="noopener noreferrer" class="btn-infinitepay">
+                            <span class="label-doar">Doar</span>
+                            <span class="label-valor">R$ 10</span>
+                        </a>
+                        <a href="https://link.infinitepay.io/matheusmaia_32/VC1DLUMtSQ-xL8lVxgLO0-50,00" target="_blank" rel="noopener noreferrer" class="btn-infinitepay">
+                            <span class="label-doar">Doar</span>
+                            <span class="label-valor">R$ 50</span>
+                        </a>
+                        <a href="https://link.infinitepay.io/matheusmaia_32/VC1DLUMtSQ-7uZQXCY1fs-100,00" target="_blank" rel="noopener noreferrer" class="btn-infinitepay">
+                            <span class="label-doar">Doar</span>
+                            <span class="label-valor">R$ 100</span>
+                        </a>
+                        <a href="https://link.infinitepay.io/matheusmaia_32/VC1DLUMtSQ-FoXoBv2yil-200,00" target="_blank" rel="noopener noreferrer" class="btn-infinitepay">
+                            <span class="label-doar">Doar</span>
+                            <span class="label-valor">R$ 200</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- BLOQUEIO DE PINCH-TO-ZOOM NO SAFARI / MOBILE -->
+    <script>
+        document.addEventListener('gesturestart', function (e) {
+            e.preventDefault();
+        });
+    </script>
+
+    <!-- SCRIPT DE CARREGAMENTO DOS APPS DO GOOGLE SHEETS -->
+    <script>
+        const APPS_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQoD-x7d8CCwVnNyFZCe6gFpvgM7SZpxD0MZ8H3l2gRZJrg1m4C4s71qWPQYqkhkMjOAZsjHaki11kV/pub?output=csv';
+
+        let todosApps = [];
+        let categoriaSelecionada = 'Todos';
+
+        function escapeHTML(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function isSafeUrl(url) {
+            try {
+                const parsed = new URL(String(url || '').trim(), window.location.href);
+                return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+            } catch {
+                return false;
+            }
+        }
+
+        function sanitizarCorHex(corRaw) {
+            const cor = String(corRaw || '').trim();
+            return /^#[0-9A-Fa-f]{3,8}$/.test(cor) ? cor : '#4F46E5';
+        }
+
+        function sanitizarClasseIcone(iconeRaw) {
+            const icone = String(iconeRaw || '').trim();
+            return /^[a-zA-Z0-9\s\-_]+$/.test(icone) ? icone : 'fa-solid fa-grid-2';
+        }
+
+        function extrairRegistrosComCabecalhoDinamico(csvText) {
+            const rawParsed = Papa.parse(csvText, {
+                header: false,
+                skipEmptyLines: true
+            });
+
+            const linhas = rawParsed.data || [];
+            if (linhas.length === 0) return [];
+
+            // Encontra a linha que contém a coluna "Nome" e "URL" (ignora linhas vazias no topo)
+            let headerIndex = linhas.findIndex(row =>
+                row.some(cell => String(cell || '').trim().toLowerCase() === 'nome') &&
+                row.some(cell => String(cell || '').trim().toLowerCase() === 'url')
+            );
+
+            if (headerIndex === -1) headerIndex = 0;
+
+            const headers = linhas[headerIndex].map(h => String(h || '').trim().toLowerCase());
+            const registros = [];
+
+            for (let i = headerIndex + 1; i < linhas.length; i++) {
+                const row = linhas[i];
+                const obj = {};
+                headers.forEach((key, idx) => {
+                    if (key) obj[key] = String(row[idx] ?? '').trim();
+                });
+                registros.push(obj);
+            }
+
+            return registros;
+        }
+
+        async function carregarApps(manual = false) {
+            const iconRefresh = document.getElementById('iconRefresh');
+            if (manual && iconRefresh) {
+                iconRefresh.classList.add('fa-spin');
+            }
+
+            try {
+                const separator = APPS_CSV_URL.includes('?') ? '&' : '?';
+                const response = await fetch(`${APPS_CSV_URL}${separator}t=${Date.now()}`, { cache: 'no-store' });
+                if (!response.ok) throw new Error('Falha ao acessar planilha');
+
+                const csvText = await response.text();
+                const registros = extrairRegistrosComCabecalhoDinamico(csvText);
+
+                todosApps = registros
+                    .filter(item => {
+                        const ativo = (item.ativo || '').toUpperCase();
+                        const temNome = (item.nome || '').trim() !== '';
+                        const temUrl = isSafeUrl(item.url);
+                        const estaAtivo = ['SIM', 'S', '1', 'TRUE', 'ATIVO'].includes(ativo);
+                        return temNome && temUrl && estaAtivo;
+                    })
+                    .map(item => ({
+                        ordem: parseInt(item.ordem, 10) || 999,
+                        nome: item.nome,
+                        descricao: item.descricao || 'Acessar aplicativo',
+                        categoria: item.categoria || 'Geral',
+                        url: item.url.trim(),
+                        icone: item.icone || 'fa-solid fa-rocket',
+                        cor: sanitizarCorHex(item.cor),
+                        badge: item.badge || ''
+                    }))
+                    .sort((a, b) => a.ordem - b.ordem);
+
+                renderizarCategorias();
+                filtrarApps();
+            } catch (erro) {
+                console.error('Erro ao carregar lista de apps:', erro);
+                document.getElementById('contadorApps').innerText = 'Erro ao carregar aplicativos';
+                document.getElementById('listaAppsContainer').innerHTML = `
+                    <div class="bg-white rounded-2xl p-5 border border-red-200 text-center">
+                        <p class="text-sm font-semibold text-red-600 mb-1">Não foi possível carregar os aplicativos agora.</p>
+                        <p class="text-xs text-slate-500 mb-3">Verifique sua conexão e tente atualizar novamente.</p>
+                        <button onclick="carregarApps(true)" class="bg-indigo-600 text-white text-xs font-semibold px-4 py-2 rounded-lg">
+                            Tentar novamente
+                        </button>
+                    </div>
+                `;
+            } finally {
+                if (iconRefresh) {
+                    setTimeout(() => iconRefresh.classList.remove('fa-spin'), 400);
+                }
+            }
+        }
+
+        function renderizarCategorias() {
+            const container = document.getElementById('containerCategorias');
+            const categoriasUnicas = ['Todos', ...new Set(todosApps.map(app => app.categoria).filter(Boolean))];
+
+            if (!categoriasUnicas.includes(categoriaSelecionada)) {
+                categoriaSelecionada = 'Todos';
+            }
+
+            container.innerHTML = categoriasUnicas.map(cat => {
+                const ativa = cat === categoriaSelecionada;
+                const catSegura = escapeHTML(cat);
+                const classes = ativa
+                    ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
+
+                return `
+                    <button
+                        type="button"
+                        onclick="selecionarCategoria('${catSegura.replace(/'/g, "\\'")}')"
+                        class="px-3.5 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap transition cursor-pointer ${classes}"
+                    >
+                        ${catSegura}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selecionarCategoria(cat) {
+            categoriaSelecionada = cat;
+            renderizarCategorias();
+            filtrarApps();
+        }
+
+        function limparBusca() {
+            const input = document.getElementById('inputBuscaApp');
+            input.value = '';
+            filtrarApps();
+            input.focus();
+        }
+
+        function filtrarApps() {
+            const input = document.getElementById('inputBuscaApp');
+            const btnLimpar = document.getElementById('btnLimparBusca');
+            const termo = (input.value || '').trim().toLowerCase();
+
+            if (termo.length > 0) {
+                btnLimpar.classList.remove('hidden');
+            } else {
+                btnLimpar.classList.add('hidden');
+            }
+
+            const filtrados = todosApps.filter(app => {
+                const bateCategoria = categoriaSelecionada === 'Todos' || app.categoria === categoriaSelecionada;
+                const bateBusca =
+                    termo === '' ||
+                    app.nome.toLowerCase().includes(termo) ||
+                    app.descricao.toLowerCase().includes(termo) ||
+                    app.categoria.toLowerCase().includes(termo) ||
+                    app.badge.toLowerCase().includes(termo);
+                return bateCategoria && bateBusca;
+            });
+
+            renderizarCardsApps(filtrados);
+        }
+
+        function renderizarCardsApps(lista) {
+            const container = document.getElementById('listaAppsContainer');
+            const contador = document.getElementById('contadorApps');
+
+            contador.innerText = lista.length === 1
+                ? '1 aplicativo disponível'
+                : `${lista.length} aplicativos disponíveis`;
+
+            if (lista.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl p-6 border border-slate-200 text-center">
+                        <i class="fa-solid fa-folder-open text-slate-300 text-2xl mb-2"></i>
+                        <p class="text-sm font-semibold text-slate-700">Nenhum aplicativo encontrado</p>
+                        <p class="text-xs text-slate-500 mt-1">Tente outro termo na busca ou selecione "Todos".</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = lista.map(app => {
+                const nomeSeguro = escapeHTML(app.nome);
+                const descSegura = escapeHTML(app.descricao);
+                const catSegura = escapeHTML(app.categoria);
+                const badgeSegura = escapeHTML(app.badge);
+                const urlSegura = escapeHTML(app.url);
+                const corSegura = app.cor;
+
+                // Suporta tanto URL de imagem quanto classe FontAwesome
+                let blocoIcone = '';
+                if (isSafeUrl(app.icone)) {
+                    blocoIcone = `<img src="${escapeHTML(app.icone)}" alt="${nomeSeguro}" class="w-7 h-7 object-contain">`;
+                } else {
+                    const classeIcone = sanitizarClasseIcone(app.icone);
+                    blocoIcone = `<i class="${classeIcone} text-white text-lg"></i>`;
+                }
+
+                const badgeHTML = badgeSegura
+                    ? `<span class="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">${badgeSegura}</span>`
+                    : '';
+
+                return `
+                    <a
+                        href="${urlSegura}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="group block bg-white rounded-2xl p-4 border border-slate-200 shadow-xs hover:border-indigo-300 hover:shadow-md active:scale-[0.99] transition-all"
+                    >
+                        <div class="flex items-center gap-3.5">
+                            <div
+                                class="w-12 h-12 rounded-xl flex items-center justify-center shrink-0 shadow-xs"
+                                style="background-color: ${corSegura};"
+                            >
+                                ${blocoIcone}
+                            </div>
+
+                            <div class="flex-grow min-w-0">
+                                <div class="flex items-center gap-2 mb-0.5">
+                                    <h2 class="text-base font-bold text-slate-900 truncate group-hover:text-indigo-600 transition-colors">
+                                        ${nomeSeguro}
+                                    </h2>
+                                    ${badgeHTML}
+                                </div>
+                                <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                                    ${descSegura}
+                                </p>
+                                <div class="mt-1.5 flex items-center gap-2">
+                                    <span class="text-[11px] font-medium text-slate-400">
+                                        <i class="fa-solid fa-tag text-[10px] mr-0.5"></i> ${catSegura}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div class="w-8 h-8 rounded-full bg-slate-50 group-hover:bg-indigo-50 flex items-center justify-center text-slate-400 group-hover:text-indigo-600 transition-colors shrink-0">
+                                <i class="fa-solid fa-chevron-right text-xs"></i>
+                            </div>
+                        </div>
+                    </a>
+                `;
+            }).join('');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            carregarApps();
+        });
+    </script>
+
+    <!-- SCRIPT DE CARREGAMENTO DOS ANÚNCIOS DO TOPO -->
+    <script>
+        const ADS_SPREADSHEET_ID = '12Nl7154SfNXu2mQKLQ6llh40rv3yIQcMDqCP7o5sMjs';
+        const ANUNCIOS_GID = '0';
+        const ADS_URL = `https://docs.google.com/spreadsheets/d/${ADS_SPREADSHEET_ID}/export?format=csv&gid=${ANUNCIOS_GID}`;
+
+        let todosAnuncios = [];
+        let currentIndex = 0;
+
+        function buildAbsoluteURL(rawPath) {
+            if (!rawPath) return '';
+            if (rawPath.startsWith('http://') || rawPath.startsWith('https://')) {
+                return rawPath;
+            }
+            let cleanPath = rawPath.replace(/^["'\/]+|["'\s]+$/g, '');
+            let basePath = window.location.origin + window.location.pathname;
+            if (!basePath.endsWith('/')) {
+                basePath += '/';
+            }
+            return basePath + cleanPath;
+        }
+
+        async function carregarAnunciosTopo() {
+            try {
+                const response = await fetch(`${ADS_URL}&t=${Date.now()}`, { cache: "no-store" });
+                if (!response.ok) return;
+                const csvText = await response.text();
+                
+                const parsed = Papa.parse(csvText, { header: true, skipEmptyLines: true });
+                const data = parsed.data || [];
+
+                todosAnuncios = data.filter(row => {
+                    const img = row.ImagemBanner || row.imagembanner || row.IMAGEMBANNER || '';
+                    return img.trim() !== '';
+                }).map(row => ({
+                    ImagemBanner: (row.ImagemBanner || row.imagembanner || '').trim(),
+                    LinkDestino: (row.LinkDestino || row.linkdestino || '#').trim(),
+                    AltText: (row.AltText || row.alttext || 'Publicidade').trim()
+                }));
+
+                if (todosAnuncios.length > 0) {
+                    exibirAnuncioAtual();
+                    if (todosAnuncios.length > 1) {
+                        setInterval(() => {
+                            currentIndex = (currentIndex + 1) % todosAnuncios.length;
+                            exibirAnuncioAtual();
+                        }, 6000);
+                    }
+                }
+            } catch (e) {
+                console.error("Erro ao carregar banners do topo:", e);
+            }
+        }
+
+        function exibirAnuncioAtual() {
+            const ad = todosAnuncios[currentIndex];
+            const wrapperEl = document.getElementById('topoBannerWrapper');
+            const imgEl = document.getElementById('topoAdImg');
+            const linkEl = document.getElementById('topoAdLink');
+
+            if (!ad || !wrapperEl || !imgEl || !linkEl) return;
+
+            const safeHref = isSafeUrl(ad.LinkDestino) ? ad.LinkDestino : '#';
+            const safeImgSrc = buildAbsoluteURL(ad.ImagemBanner);
+
+            if (!isSafeUrl(safeImgSrc)) {
+                wrapperEl.classList.add('hidden');
+                return;
+            }
+
+            imgEl.onerror = () => {
+                wrapperEl.classList.add('hidden');
+            };
+
+            imgEl.onload = () => {
+                wrapperEl.classList.remove('hidden');
+                imgEl.style.opacity = '1';
+            };
+
+            imgEl.style.opacity = '0';
+            setTimeout(() => {
+                linkEl.href = safeHref;
+                linkEl.title = ad.AltText || 'Publicidade';
+                imgEl.alt = ad.AltText || 'Publicidade';
+                imgEl.src = safeImgSrc;
+            }, 150);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            carregarAnunciosTopo();
+        });
+    </script>
+
+    <!-- SCRIPT DO MODAL E GERAÇÃO DO PIX -->
+    <script>
+        const CHAVE_PIX_RECEPTOR = "matheuzzu@hotmail.com";
+        const NOME_RECEPTOR = "MATHEUS ARRUDA MAIA";
+        const CIDADE_RECEPTOR = "FORTALEZA";
+
+        function abrirModalDoacao() {
+            document.getElementById('donateModal').classList.add('active');
+        }
+
+        function fecharModalDoacaoDirect() {
+            document.getElementById('donateModal').classList.remove('active');
+        }
+
+        function fecharModalDoacao(event) {
+            if (event.target.id === 'donateModal') fecharModalDoacaoDirect();
+        }
+    
+        function gerarPayloadPix(chave, nome, cidade, valor, txid = "***") {
+            function formatField(id, value) {
+                const len = value.length.toString().padStart(2, '0');
+                return `${id}${len}${value}`;
+            }
+    
+            const gui = formatField('00', 'br.gov.bcb.pix');
+            const key = formatField('01', chave);
+            const merchantAccount = formatField('26', `${gui}${key}`);
+            
+            const categoryCode = formatField('52', '0000');
+            const currency = formatField('53', '986');
+            const amountStr = parseFloat(valor).toFixed(2);
+            const amount = formatField('54', amountStr);
+            const country = formatField('58', 'BR');
+            const name = formatField('59', nome.substring(0, 25));
+            const city = formatField('60', cidade.substring(0, 15));
+            const additionalData = formatField('62', formatField('05', txid));
+    
+            let payload = `000201${merchantAccount}${categoryCode}${currency}${amount}${country}${name}${city}${additionalData}6304`;
+            
+            function crc16(str) {
+                let crc = 0xFFFF;
+                for (let i = 0; i < str.length; i++) {
+                    crc ^= str.charCodeAt(i) << 8;
+                    for (let j = 0; j < 8; j++) {
+                        if ((crc & 0x8000) !== 0) {
+                            crc = (crc << 1) ^ 0x1021;
+                        } else {
+                            crc = crc << 1;
+                        }
+                    }
+                }
+                return (crc & 0xFFFF).toString(16).toUpperCase().padStart(4, '0');
+            }
+    
+            return payload + crc16(payload);
+        }
+    
+        function gerarECopiarPixDoacao() {
+            const inputElement = document.getElementById('inputValorDoacao');
+            let rawDigits = inputElement.value.replace(/\D/g, "");
+            
+            if (!rawDigits || rawDigits === "00") {
+                alert('Por favor, informe um valor de doação válido.');
+                return;
+            }
+    
+            const valor = parseFloat(rawDigits) / 100;
+    
+            if (isNaN(valor) || valor <= 0) {
+                alert('Por favor, informe um valor de doação válido.');
+                return;
+            }
+    
+            const pixPayload = gerarPayloadPix(CHAVE_PIX_RECEPTOR, NOME_RECEPTOR, CIDADE_RECEPTOR, valor);
+    
+            navigator.clipboard.writeText(pixPayload).then(() => {
+                const msg = document.getElementById('msgSucessoPix');
+                if (msg) {
+                    msg.style.display = 'block';
+                    setTimeout(() => {
+                        msg.style.display = 'none';
+                    }, 5000);
+                }
+            }).catch(err => {
+                alert('Não foi possível copiar automaticamente. Tente novamente.');
+            });
+        }
+
+        function mascaraMoedaDoacao(input) {
+            let value = input.value.replace(/\D/g, "");
+            
+            if (!value || value === "00") {
+                input.value = "Digite um valor...";
+                return;
+            }
+            
+            let numberValue = (parseInt(value, 10) / 100).toFixed(2);
+            
+            let formatted = numberValue
+                .replace(".", ",")
+                .replace(/(\d)(?=(\d{3})+(?!\d))/g, "$1.");
+        
+            input.value = "R$ " + formatted;
+        }
+    </script>
+</body>
+</html>
