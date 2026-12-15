@@ -9,9 +9,16 @@
     <link rel="manifest" href="./manifest.json">
     <meta name="theme-color" content="#0F172A">
 
-    <!-- Ícones para iOS e Android -->
+    <!-- Configurações PWA para iOS / Safari e Android -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="BPL Apps">
+
+    <!-- Ícones para iOS e Navegadores -->
     <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
-    <link rel="apple-touch-icon" href="./icon-1024.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
+    <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png">
 
     <!-- Registro do Service Worker -->
     <script>
@@ -513,7 +520,6 @@
             const linhas = rawParsed.data || [];
             if (linhas.length === 0) return [];
 
-            // Encontra a linha que contém a coluna "Nome" e "URL" (ignora linhas vazias no topo)
             let headerIndex = linhas.findIndex(row =>
                 row.some(cell => String(cell || '').trim().toLowerCase() === 'nome') &&
                 row.some(cell => String(cell || '').trim().toLowerCase() === 'url')
@@ -683,7 +689,6 @@
                 const urlSegura = escapeHTML(app.url);
                 const corSegura = app.cor;
 
-                // Suporta tanto URL de imagem quanto classe FontAwesome
                 let blocoIcone = '';
                 if (isSafeUrl(app.icone)) {
                     blocoIcone = `<img src="${escapeHTML(app.icone)}" alt="${nomeSeguro}" class="w-7 h-7 object-contain">`;
