@@ -698,7 +698,7 @@
                 }
 
                 const badgeHTML = badgeSegura
-                    ? `<span class="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">${badgeSegura}</span>`
+                    ? `<div class="mt-1"><span class="inline-block text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">${badgeSegura}</span></div>`
                     : '';
 
                 return `
@@ -717,13 +717,11 @@
                             </div>
 
                             <div class="flex-grow min-w-0">
-                                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 mb-0.5">
-                                    <h2 class="text-base font-bold text-slate-900 break-words leading-snug group-hover:text-indigo-600 transition-colors">
-                                        ${nomeSeguro}
-                                    </h2>
-                                    ${badgeHTML}
-                                </div>
-                                <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                                <h2 class="text-base font-bold text-slate-900 break-words leading-snug group-hover:text-indigo-600 transition-colors">
+                                    ${nomeSeguro}
+                                </h2>
+                                ${badgeHTML}
+                                <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed mt-1.5">
                                     ${descSegura}
                                 </p>
                                 <div class="mt-1.5 flex items-center gap-2">
